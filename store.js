@@ -10,6 +10,13 @@
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   var KEY = ls.get(LS.key);
+  // 사람별 전용 주소: ?t=토큰&u=a|b
+  try {
+    var qp = new URLSearchParams(location.search);
+    var qt = qp.get('t'), qu = qp.get('u');
+    if (qt) { KEY = qt; ls.set(LS.key, qt); }
+    if (qu === 'a' || qu === 'b') { ls.set('home-me', qu); window.GJ_WHO = qu; }
+  } catch (e) {}
   var dev = ls.get(LS.dev);
   if (!dev) { dev = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); ls.set(LS.dev, dev); }
 
@@ -157,6 +164,7 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refresh(); });
   window.addEventListener('focus', function () { refresh(); });
 
+  window.GJ_CALL = function (body) { return call(body); };
   window.claude = {
     use: function (name) {
       if (name === 'db') return ready.then(function () { return db; });
