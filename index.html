@@ -251,10 +251,10 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
     <div class="fgrid">
       <label>품목<input name="name" list="supNames" required placeholder="예: 세탁세제"></label>
       <label>분류<select name="cat"><option>세탁·청소</option><option>욕실·위생</option><option>주방</option><option>종이·소모품</option><option>기타</option></select></label>
-      <label>구매일<input name="date" type="date" required></label>
+      <label>구매일<input name="date" type="date" required></label><datalist id="storeL"><option value="쿠팡"><option value="오프라인"></datalist>
       <label>가격(원)<input name="price" type="text" autocomplete="off"   inputmode="numeric" placeholder="15900"></label>
       <label>수량·용량<input name="qty" placeholder="3L 2개"></label>
-      <label>구매처<input name="store" placeholder="쿠팡"></label>
+      <div style="grid-column:1/-1;display:grid;gap:6px;font-size:14px;color:var(--mute);font-weight:600"><span>구매처</span><div class="seg" role="radiogroup" aria-label="구매처"><label><input type="radio" name="storeSel" value="쿠팡" checked><span>쿠팡</span></label><label><input type="radio" name="storeSel" value="오프라인"><span>오프라인</span></label><label><input type="radio" name="storeSel" value=""><span>직접 입력</span></label></div><input name="store" placeholder="예: 다이소, 이마트" maxlength="30" hidden></div>
       <button type="submit">기록</button>
     </div>
     <datalist id="supNames"></datalist>
@@ -651,7 +651,7 @@ function foodPop(id){const f=S.pantry.find(x=>x.id===id);if(!f)return;const n=ex
   <div class="acts" style="flex-wrap:wrap"><button data-act="eat-ask" data-id="${h(id)}">먹었어요 (얼마나?)</button><button class="ghost" data-act="pop-pick" data-id="${h(id)}">${sel.has(id)?'레시피에서 빼기':'레시피에 쓰기'}</button><button class="ghost" data-act="pop-recipe" data-id="${h(id)}">이걸로 레시피 보기</button><button class="ghost" data-act="pantry-edit" data-id="${h(id)}">수정</button><button class="ghost" data-act="close">닫기</button></div>`)}
 function supForm(s){const X=sup(s);const P=[...X.p].reverse();
   openOv(`<h2>${h(s.name)} 자세히</h2><form id="sf" style="display:grid;gap:14px"><div class="fgrid"><label>이름<input name="name" required value="${h(s.name)}"></label><label>분류<select name="cat">${['세탁·청소','욕실·위생','주방','종이·소모품','기타'].map(c=>`<option ${c===s.cat?'selected':''}>${c}</option>`).join('')}</select></label></div>
-  <div><h3 style="margin-bottom:6px">구매 기록 ${P.length}번</h3><div class="scroll"><table class="tbl stack"><thead><tr><th>구매일</th><th>가격(원)</th><th>수량·용량</th><th>구매처</th><th></th></tr></thead><tbody>${P.map(p=>`<tr data-k="${h(p.k)}"><td><input type="date" data-f="date" value="${h(p.date)}" max="${today()}"></td><td><input type="text" autocomplete="off" data-f="price"   inputmode="numeric" value="${h(p.price??'')}" style="width:110px"></td><td><input data-f="qty" value="${h(p.qty||'')}" style="width:110px"></td><td><input data-f="store" value="${h(p.store||'')}" style="width:110px" placeholder="쿠팡"></td><td><button type="button" class="sm ghost" data-act="pur-del" data-id="${h(s.id)}" data-k="${h(p.k)}">삭제</button></td></tr>`).join('')}</tbody></table></div></div></form>
+  <div><h3 style="margin-bottom:6px">구매 기록 ${P.length}번</h3><div class="scroll"><table class="tbl stack"><thead><tr><th>구매일</th><th>가격(원)</th><th>수량·용량</th><th>구매처</th><th></th></tr></thead><tbody>${P.map(p=>`<tr data-k="${h(p.k)}"><td><input type="date" data-f="date" value="${h(p.date)}" max="${today()}"></td><td><input type="text" autocomplete="off" data-f="price"   inputmode="numeric" value="${h(p.price??'')}" style="width:110px"></td><td><input data-f="qty" value="${h(p.qty||'')}" style="width:110px"></td><td><input data-f="store" list="storeL" value="${h(p.store||'')}" style="width:110px" placeholder="쿠팡"></td><td><button type="button" class="sm ghost" data-act="pur-del" data-id="${h(s.id)}" data-k="${h(p.k)}">삭제</button></td></tr>`).join('')}</tbody></table></div></div></form>
   <div class="acts" style="flex-wrap:wrap"><button type="submit" form="sf">저장</button><button type="button" class="ghost" data-act="close">닫기</button><button type="button" class="ghost" data-act="sup-del" data-id="${h(s.id)}" style="margin-left:auto">품목 삭제</button></div>`);
   $('#sf').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const cur=S.supplies.find(x=>x.id===s.id);if(!cur)return;
     const edits={};e.target.querySelectorAll('tr[data-k]').forEach(tr=>{const g=n=>tr.querySelector(`[data-f="${n}"]`).value;edits[tr.dataset.k]={date:pd(g('date'))?g('date'):null,price:money(g('price')),qty:g('qty').trim(),store:g('store').trim()}});
@@ -705,10 +705,11 @@ async function makePlan(form,btn){const f=new FormData(form);const wk=+f.get('we
 
 /* ---------- 이벤트 ---------- */
 $('#supForm').date.value=today();
+$('#supForm').addEventListener('change',e=>{if(e.target.name==='storeSel'){const i=e.currentTarget.store;i.hidden=e.target.value!=='';if(!i.hidden)i.focus()}});
 $('#supForm').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const name=f.get('name').trim();if(!name)return;
-  const cur=S.supplies.find(s=>s.name===name);const p={k:uid(),date:f.get('date')||today(),price:money(f.get('price')),qty:f.get('qty').trim(),store:f.get('store').trim()};
+  const cur=S.supplies.find(s=>s.name===name);const p={k:uid(),date:f.get('date')||today(),price:money(f.get('price')),qty:f.get('qty').trim(),store:(f.get('storeSel')||String(f.get('store')||'').trim())};
   put('supplies',cur?cur.id:uid(),{name,cat:f.get('cat'),purchases:[...((cur&&cur.purchases)||[]),p].slice(-60)});
-  e.target.reset();e.target.date.value=today();try{document.activeElement&&document.activeElement.blur()}catch{}toast(`${name} 기록했어요${p.price!=null?` (${won(p.price)})`:''}`)});
+  e.target.reset();e.target.store.hidden=true;e.target.date.value=today();try{document.activeElement&&document.activeElement.blur()}catch{}toast(`${name} 기록했어요${p.price!=null?` (${won(p.price)})`:''}`)});
 $('#memoForm').addEventListener('submit',e=>{e.preventDefault();if(!me){whoForm();return}const f=new FormData(e.target);const text=String(f.get('text')).trim();if(!text)return;
   put('memos',uid(),{text,from:me,to:f.get('to'),date:today(),at:Date.now(),done:false});e.target.text.value='';e.target.text.focus()});
 $('#shopBox').addEventListener('input',e=>{const el=e.target;const tr=el.closest&&el.closest('#draft tr[data-i]');if(!tr)return;const d=draft[+tr.dataset.i];if(!d)return;d[el.dataset.k]=el.value;
