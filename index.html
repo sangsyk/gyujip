@@ -274,11 +274,25 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
 @media(max-width:600px){.prow{grid-template-columns:auto minmax(0,1fr) auto}.prow .acts{grid-column:2/-1}}
 </style>
 <section class="view" id="v-pantry">
-  <div class="head"><div><h2>식자재</h2><small>장 본 걸 한 줄에 하나씩 적으면 정리해서 넣어 줘요. 먹을 때 왼쪽 동그라미를 눌러 얼마나 먹었는지 고르면, 남은 양이 동그라미와 막대로 보여요.</small></div></div>
+  <div class="head"><div><h2>식자재</h2><small>‘+ 장 본 거 넣기’에서 재료 이름만 쓰면 보관 위치와 유통기한이 채워져요. 먹을 때 왼쪽 동그라미를 눌러 얼마나 먹었는지 고르면, 남은 양이 동그라미와 막대로 보여요.</small></div></div>
   <details class="panel" id="shopBox"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:750;font-size:17px">+ 장 본 거 넣기</summary>
-    <label style="margin-top:8px">장 본 목록<textarea id="shopTxt" rows="4" placeholder="두부 1모 2500&#10;계란 30구 8900&#10;대파 1단&#10;돼지고기 앞다리살 600g 12000"></textarea></label>
-    <div class="acts" style="margin-top:10px;flex-wrap:wrap"><button data-act="parse-ai" data-ai disabled>Claude로 정리</button><button class="ghost" data-act="parse-plain">직접 정리</button><small id="parseMsg" style="align-self:center"></small></div>
-    <div id="draft"></div>
+    <form id="qf" style="display:grid;gap:10px;margin-top:6px">
+      <div class="fgrid">
+        <label style="grid-column:span 2">재료<input name="name" list="pantryNames" required placeholder="예: 두부" autocomplete="off"></label>
+        <label>수량<input name="qty" type="number" step="any" min="0" value="1" inputmode="decimal"></label>
+        <label>단위<input name="unit" value="개" list="unitL"></label>
+        <label>가격(원, 선택)<input name="price" type="number" min="0" step="10" inputmode="numeric" placeholder="2500"></label>
+        <label>구매일<input name="bought" type="date"></label>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="보관"><label><input type="radio" name="loc" value="냉장" checked><span>냉장</span></label><label><input type="radio" name="loc" value="냉동"><span>냉동</span></label><label><input type="radio" name="loc" value="실온"><span>실온</span></label></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><label style="flex:1 1 170px">유통기한<input name="expires" type="date"></label><div class="seg" style="align-self:end"><label><input type="radio" name="ex" value="3"><span>3일</span></label><label><input type="radio" name="ex" value="7"><span>1주</span></label><label><input type="radio" name="ex" value="14"><span>2주</span></label><label><input type="radio" name="ex" value="30"><span>1달</span></label><label><input type="radio" name="ex" value="90"><span>3달</span></label></div></div>
+      <div class="acts"><button type="submit">넣기</button><small id="qMsg" style="align-self:center">이름을 쓰면 보관 위치와 유통기한을 흔한 기준으로 채워요. 다르면 고치세요.</small></div>
+      <datalist id="pantryNames"></datalist><datalist id="unitL"><option value="개"><option value="g"><option value="kg"><option value="ml"><option value="L"><option value="팩"><option value="봉"><option value="모"><option value="단"><option value="송이"><option value="구"></datalist>
+    </form>
+    <details style="margin-top:12px"><summary style="cursor:pointer;min-height:40px;font-weight:650">여러 개 한 번에 붙여넣기</summary>
+    <label style="margin-top:8px">장 본 목록 (한 줄에 하나)<textarea id="shopTxt" rows="4" placeholder="두부 1모 2500&#10;계란 30구 8900&#10;대파 1단&#10;돼지고기 앞다리살 600g 12000"></textarea></label>
+    <div class="acts" style="margin-top:10px;flex-wrap:wrap"><button data-act="parse-ai" data-ai disabled>Claude로 정리</button><button class="ghost" data-act="parse-plain">정리하기</button><small id="parseMsg" style="align-self:center"></small></div>
+    <div id="draft"></div></details>
   </details>
 <style>
 .pcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}@media(max-width:760px){.pcols{grid-template-columns:minmax(0,1fr)}}
@@ -465,7 +479,7 @@ function renderStats(){const C=S.chores.map(chore);const over=C.filter(c=>c.st==
   const mm=openMemos();const mine=me?mm.filter(m=>m.to===me||m.to==='both').length:mm.length;
   const exp=S.pantry.filter(f=>{const n=expLeft(f);return n!==null&&n<=2}).length;
   const m=month();let sp=0;S.supplies.forEach(s=>(s.purchases||[]).forEach(p=>{if(String(p.date).startsWith(m))sp+=+p.price||0}));
-  const g=S.glog.find(x=>x.id===m);const gs=g?+g.total||0:0;
+  const gs=grocTotal(m);
   $('#stats').innerHTML=`<div class="stat ${mine?'hot':''}"><b>${mine}</b><span>${me?'나한테 온 할 일':'남은 할 일 메모'}</span></div><div class="stat ${over?'hot':''}"><b>${over}</b><span>밀린 청소</span></div><div class="stat ${exp?'hot':''}"><b>${exp}</b><span>기한 임박 재료</span></div><div class="stat"><b>${h(won(sp+gs))}</b><span>이번 달 생필품+장보기</span></div>`}
 
 function renderMemos(){const t=today();const L=S.memos.filter(m=>(m.date||'')<=t&&(!m.done||m.doneOn===t||m.date===t)).sort((a,b)=>(a.done?1:0)-(b.done?1:0)||(b.at||0)-(a.at||0));
@@ -498,7 +512,8 @@ function renderSupplies(){const L=S.supplies.map(sup);
   const q=supQ.trim();const F=L.filter(s=>!q||s.name.includes(q)||(s.cat||'').includes(q)).sort((x,y)=>(x.left??999)-(y.left??999)||x.name.localeCompare(y.name));
   $('#supList').innerHTML=F.length?`<table class="tbl stack"><thead><tr><th>품목</th><th>분류</th><th>마지막 구매</th><th class="n">최근 가격</th><th class="n">평균 주기</th><th>다음 예상</th><th></th></tr></thead><tbody>${F.map(s=>`<tr><td><b>${h(s.name)}</b>${s.last&&s.last.qty?`<br><small>${h(s.last.qty)}</small>`:''}</td><td>${h(s.cat||'기타')}</td><td>${s.last?h(mdw(s.last.date)):'-'}${s.last&&s.last.store?` <small>${h(s.last.store)}</small>`:''}</td><td class="n">${s.last&&s.last.price?h(won(s.last.price)):'-'}</td><td class="n">${s.avg?h(s.avg+'일'):'<small>기록 2번부터</small>'}</td><td>${s.next?`${h(md(s.next))} <span class="tag ${s.left<0?'over':s.left<=5?'soon':''}">${h(dday(s.left))}</span>`:'-'}</td><td><div class="acts" style="justify-content:flex-end"><button class="sm" data-act="rebuy" data-id="${h(s.id)}">또 샀어요</button><button class="sm ghost" data-act="sup-edit" data-id="${h(s.id)}">수정</button></div></td></tr>`).join('')}</tbody></table>`:`<div class="empty">${q?'찾는 품목이 없어요.':'아직 기록이 없어요. 위에서 처음 산 것부터 적어 보세요.'}</div>`}
 
-function renderPantry(){
+function renderPantry(){{const ns=[...new Set([...S.pantry,...S.eaten].map(f=>f.name))];$('#pantryNames').innerHTML=ns.map(n=>`<option value="${h(n)}">`).join('')}
+
   for(const id of[...sel])if(!S.pantry.some(f=>f.id===id))sel.delete(id);
   $('#pantryList').innerHTML=['냉장','냉동','실온'].map(l=>{const L=S.pantry.filter(f=>(f.location||'냉장')===l).sort((a,b)=>(expLeft(a)??9999)-(expLeft(b)??9999)||a.name.localeCompare(b.name));
     return`<div class="pc"><h3>${l}<small>${L.length}개</small></h3>${L.length?L.map(f=>`<div class="fr ${sel.has(f.id)?'picked':''}" data-id="${h(f.id)}"><button class="eatb" data-act="eat-ask" data-id="${h(f.id)}" aria-label="${h(f.name)} 얼마나 먹었는지 기록" style="--lf:${Math.round(leftOf(f)*100)}%"></button><button class="kt2" data-act="wk-fd" data-id="${h(f.id)}">${h(f.name)}<small>${h((f.qty??'')+''+(f.unit||''))}${leftOf(f)<1?` · ${Math.round(leftOf(f)*100)}% 남음`:''}${sel.has(f.id)?' · 레시피에 씀':''}</small>${leftOf(f)<1?`<span class="lbar"><i style="width:${Math.round(leftOf(f)*100)}%"></i></span>`:''}</button>${expTag(f)}</div>`).join(''):'<div class="empty" style="padding:12px">비어 있어요</div>'}</div>`}).join('');
@@ -507,7 +522,7 @@ function renderPantry(){
   $('#selMsg').textContent=sel.size?`${sel.size}개 재료를 골랐어요 — 이 재료 위주로 다시 추천해요.`:'동그라미는 얼마나 먹었는지 기록, 이름을 누르면 수정·레시피에 쓰기가 나와요.'}
 
 function renderDraft(){if(!draft.length){$('#draft').innerHTML='';return}
-  $('#draft').innerHTML=`<div class="scroll" style="margin-top:14px"><table class="tbl stack"><thead><tr><th>재료</th><th>수량</th><th>단위</th><th>보관</th><th>유통기한</th><th>가격</th><th></th></tr></thead><tbody>${draft.map((d,i)=>`<tr data-i="${i}"><td><input data-k="name" value="${h(d.name)}"></td><td><input data-k="qty" type="number" step="any" value="${h(d.qty)}" style="width:80px"></td><td><input data-k="unit" value="${h(d.unit)}" style="width:80px"></td><td><select data-k="location">${['냉장','냉동','실온'].map(l=>`<option ${l===d.location?'selected':''}>${l}</option>`).join('')}</select></td><td><input data-k="expires" type="date" value="${h(d.expires)}"></td><td><input data-k="price" type="number" value="${h(d.price??'')}" style="width:100px"></td><td><button type="button" class="sm ghost" data-act="draft-del" data-i="${i}" aria-label="줄 삭제">삭제</button></td></tr>`).join('')}</tbody></table></div><div class="acts" style="margin-top:10px;flex-wrap:wrap"><button data-act="draft-save">냉장고에 넣기 (${draft.length})</button><button class="ghost" data-act="draft-add">한 줄 추가</button><button class="ghost" data-act="draft-clear">취소</button></div>`}
+  $('#draft').innerHTML=`<div class="scroll" style="margin-top:14px"><table class="tbl stack"><thead><tr><th>재료</th><th>수량</th><th>단위</th><th>보관</th><th>유통기한</th><th>가격</th><th></th></tr></thead><tbody>${draft.map((d,i)=>`<tr data-i="${i}"><td><input data-k="name" value="${h(d.name)}"></td><td><input data-k="qty" type="number" step="any" value="${h(d.qty)}" style="width:80px"></td><td><input data-k="unit" value="${h(d.unit)}" style="width:80px"></td><td><select data-k="location">${['냉장','냉동','실온'].map(l=>`<option ${l===d.location?'selected':''}>${l}</option>`).join('')}</select></td><td><input data-k="expires" type="date" value="${h(d.expires)}"></td><td><input data-k="price" type="number" value="${h(d.price??'')}" style="width:100px"></td><td><button type="button" class="sm ghost" data-act="draft-del" data-i="${i}" aria-label="줄 삭제">삭제</button></td></tr>`).join('')}</tbody></table></div><div class="acts" style="margin-top:10px;flex-wrap:wrap;align-items:end"><label style="max-width:180px">구매일<input type="date" id="draftDate" value="${today()}" max="${today()}"></label><button data-act="draft-save">냉장고에 넣기 (${draft.length})</button><button class="ghost" data-act="draft-add">한 줄 추가</button><button class="ghost" data-act="draft-clear">취소</button></div>`}
 function syncDraft(){document.querySelectorAll('#draft tr[data-i]').forEach(tr=>{const d=draft[+tr.dataset.i];if(!d)return;tr.querySelectorAll('[data-k]').forEach(el=>{d[el.dataset.k]=el.value})})}
 
 function recipeCard(r){return`<div class="rc"><h3>${h(r.name)}</h3><small>${h([r.time,r.servings].filter(Boolean).join(' · '))}</small>${r.why?`<div>${h(r.why)}</div>`:''}<div><small>쓰는 재료</small><br>${h((r.uses||[]).join(', ')||'-')}</div>${(r.missing||[]).length?`<div><small>더 필요한 재료</small><br>${h(r.missing.join(', '))}</div>`:''}<details><summary style="cursor:pointer;min-height:32px">만드는 법</summary><ol>${(r.steps||[]).map(s=>`<li>${h(s)}</li>`).join('')}</ol></details></div>`}
@@ -628,8 +643,8 @@ function supForm(s){const X=sup(s);const P=[...X.p].reverse();
     const edits={};e.target.querySelectorAll('tr[data-k]').forEach(tr=>{const g=n=>tr.querySelector(`[data-f="${n}"]`).value;edits[tr.dataset.k]={date:pd(g('date'))?g('date'):null,price:g('price')===''?null:+g('price'),qty:g('qty').trim(),store:g('store').trim()}});
     const purchases=(cur.purchases||[]).map(p=>{const x=edits[p.k];return x?{...p,date:x.date||p.date,price:x.price,qty:x.qty,store:x.store}:p});
     put('supplies',s.id,{...cur,name:f.get('name').trim(),cat:f.get('cat'),purchases});closeOv();toast('저장했어요')})}
-function pantryForm(p){openOv(`<h2>${h(p.name)}</h2><form id="pf" class="fgrid"><label>이름<input name="name" required value="${h(p.name)}"></label><label>수량<input name="qty" type="number" step="any" value="${h(p.qty)}"></label><label>단위<input name="unit" value="${h(p.unit||'')}"></label><label>보관<select name="location">${['냉장','냉동','실온'].map(l=>`<option ${l===p.location?'selected':''}>${l}</option>`).join('')}</select></label><label>유통기한<input name="expires" type="date" value="${h(p.expires||'')}"></label></form><div class="acts"><button type="submit" form="pf">저장</button><button type="button" class="ghost" data-act="close">닫기</button></div>`);
-  $('#pf').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const cur=S.pantry.find(x=>x.id===p.id);put('pantry',p.id,{...cur,name:f.get('name').trim(),qty:f.get('qty')===''?null:+f.get('qty'),unit:f.get('unit').trim(),location:f.get('location'),expires:f.get('expires')||null});closeOv()})}
+function pantryForm(p){openOv(`<h2>${h(p.name)}</h2><form id="pf" class="fgrid"><label>이름<input name="name" required value="${h(p.name)}"></label><label>수량<input name="qty" type="number" step="any" value="${h(p.qty)}"></label><label>단위<input name="unit" value="${h(p.unit||'')}"></label><label>보관<select name="location">${['냉장','냉동','실온'].map(l=>`<option ${l===p.location?'selected':''}>${l}</option>`).join('')}</select></label><label>유통기한<input name="expires" type="date" value="${h(p.expires||'')}"></label><label>구매일<input name="boughtOn" type="date" value="${h(p.boughtOn||'')}" max="${today()}"></label><label>가격(원)<input name="price" type="number" min="0" step="10" value="${h(p.price??'')}"></label></form><div class="acts"><button type="submit" form="pf">저장</button><button type="button" class="ghost" data-act="close">닫기</button></div>`);
+  $('#pf').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const cur=S.pantry.find(x=>x.id===p.id);const oldM=String(cur.boughtOn||'').slice(0,7);const bo=pd(f.get('boughtOn'))?f.get('boughtOn'):cur.boughtOn;put('pantry',p.id,{...cur,name:f.get('name').trim(),qty:f.get('qty')===''?null:+f.get('qty'),unit:f.get('unit').trim(),location:f.get('location'),expires:f.get('expires')||null,boughtOn:bo,price:f.get('price')===''?null:+f.get('price')});syncGlog([oldM,String(bo||'').slice(0,7)]);closeOv();toast('저장했어요')})}
 let armed=null;function confirm2(btn,key,fn){if(armed===key){armed=null;fn();return}armed=key;btn.textContent='한 번 더 누르면 삭제';btn.classList.add('danger');setTimeout(()=>{if(armed===key)armed=null},4000)}
 function eatItem(id,msg){const p=S.pantry.find(x=>x.id===id);if(!p)return;const row={...p,eaten:today(),eatenBy:me||''};S.pantry=S.pantry.filter(x=>x.id!==id);S.eaten=[row,...S.eaten.filter(x=>x.id!==id)];renderAll();
   if(db){const body={...row};delete body.id;chain('pantry/'+id,()=>db.collection('pantry').doc(id).set(body))}toast(msg,()=>restoreItem(id))}
@@ -639,6 +654,15 @@ function removeUndo(col,id,msg){const p=S[col].find(x=>x.id===id);if(!p)return;c
 /* ---------- 식자재 정리 ---------- */
 const KEEP=[[/냉동|만두|아이스/,'냉동',60],[/우유|요거트|요구르트/,'냉장',7],[/두부|순두부/,'냉장',5],[/계란|달걀/,'냉장',21],[/돼지|소고기|한우|닭|고기|삼겹|목살|앞다리|불고기/,'냉장',3],[/생선|고등어|연어|오징어|새우|조개|굴/,'냉장',2],[/버섯/,'냉장',5],[/상추|시금치|깻잎|부추|콩나물|숙주|샐러드/,'냉장',4],[/대파|쪽파|애호박|오이|가지|파프리카|양배추|브로콜리/,'냉장',7],[/당근|무$|배추/,'냉장',14],[/양파|감자|고구마|마늘/,'실온',30],[/바나나/,'실온',5],[/사과|배$|귤|오렌지/,'냉장',21],[/김치/,'냉장',30],[/치즈|버터/,'냉장',21],[/햄|소시지|베이컨|어묵/,'냉장',10],[/빵|떡/,'실온',4],[/라면|쌀|국수|파스타|통조림|참치/,'실온',180]];
 function guess(name){for(const[re,l,d]of KEEP)if(re.test(name))return[l,d];return['냉장',7]}
+const grocItems=m=>[...S.pantry,...S.eaten].filter(f=>String(f.boughtOn||'').startsWith(m));
+const grocTotal=m=>grocItems(m).reduce((a,f)=>a+(+f.price||0),0);
+function syncGlog(months){[...new Set(months.filter(m=>/^\d{4}-\d{2}$/.test(m)))].forEach(m=>{const L=grocItems(m);const total=L.reduce((a,f)=>a+(+f.price||0),0);const g=S.glog.find(x=>x.id===m);
+  if(!g&&!L.length)return;if(g&&+g.total===total&&+g.count===L.length)return;put('glog',m,{total,count:L.length})})}
+function savePantry(items,bought){const t=today();let cnt=0;const ms=[];
+  for(const d of items){const name=String(d.name||'').trim();if(!name)continue;const price=d.price===''||d.price==null||isNaN(+d.price)?null:+d.price;cnt++;
+    const bo=pd(d.boughtOn)?d.boughtOn:pd(bought)?bought:t;ms.push(bo.slice(0,7));
+    put('pantry',uid(),{name,qty:d.qty===''||d.qty==null?null:+d.qty,unit:String(d.unit||'').trim(),location:d.location||'냉장',expires:pd(d.expires)?d.expires:null,boughtOn:bo,price})}
+  syncGlog(ms);return cnt}
 function plainParse(txt){return txt.split(/\n|,/).map(s=>s.trim()).filter(Boolean).map(line=>{let price=null;const pm=line.match(/(\d[\d,]{2,})\s*원?\s*$/);let rest=line;if(pm&&+pm[1].replace(/,/g,'')>=100){price=+pm[1].replace(/,/g,'');rest=line.slice(0,pm.index).trim()}
   const qm=rest.match(/(\d+(?:\.\d+)?)\s*([^\d\s]*)\s*$/);let qty=1,unit='개',name=rest;if(qm){qty=+qm[1];unit=qm[2]||'개';name=rest.slice(0,qm.index).trim()||rest}
   const[l,d]=guess(name);return{name,qty,unit,location:l,expires:addDays(today(),d),price}})}
@@ -673,6 +697,18 @@ $('#supForm').addEventListener('submit',e=>{e.preventDefault();const f=new FormD
   e.target.reset();e.target.date.value=today();e.target.name.focus()});
 $('#memoForm').addEventListener('submit',e=>{e.preventDefault();if(!me){whoForm();return}const f=new FormData(e.target);const text=String(f.get('text')).trim();if(!text)return;
   put('memos',uid(),{text,from:me,to:f.get('to'),date:today(),at:Date.now(),done:false});e.target.text.value='';e.target.text.focus()});
+{const qf=$('#qf');let touched={loc:false,ex:false};
+  const setEx=n=>{qf.expires.value=addDays(pd(qf.bought.value)?qf.bought.value:today(),n)};
+  qf.name.addEventListener('input',()=>{const nmv=qf.name.value.trim();if(!nmv)return;const prev=[...S.pantry,...S.eaten].reverse().find(x=>x.name===nmv);
+    const[l,d]=prev?[prev.location||'냉장',pd(prev.expires)&&pd(prev.boughtOn)?Math.max(1,diff(prev.expires,prev.boughtOn)):guess(nmv)[1]]:guess(nmv);
+    if(!touched.loc)qf.querySelector(`input[name=loc][value="${l}"]`).checked=true;if(!touched.ex){qf.expires.value=addDays(pd(qf.bought.value)?qf.bought.value:today(),d);qf.querySelectorAll('input[name=ex]').forEach(r=>r.checked=false)}
+    if(prev&&prev.unit&&qf.unit.value==='개')qf.unit.value=prev.unit});
+  qf.addEventListener('change',e=>{if(e.target.name==='loc')touched.loc=true;if(e.target.name==='ex'){touched.ex=true;setEx(+e.target.value)}if(e.target.name==='expires')touched.ex=true});
+  qf.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(qf);const name=String(f.get('name')).trim();if(!name)return;
+    const bo=pd(f.get('bought'))&&f.get('bought')<=today()?f.get('bought'):today();savePantry([{name,qty:f.get('qty'),unit:f.get('unit'),location:f.get('loc'),expires:f.get('expires')||addDays(bo,guess(name)[1]),price:f.get('price'),boughtOn:bo}]);
+    $('#qMsg').textContent=`${name} 넣었어요. 다음 재료를 이어서 쓰세요.`;const keepDate=qf.bought.value;qf.reset();touched={loc:false,ex:false};qf.qty.value=1;qf.unit.value='개';qf.bought.value=keepDate;qf.name.focus()});
+  qf.bought.value=today();qf.bought.max=today();
+  qf.bought.addEventListener('change',()=>{if(!touched.ex&&qf.name.value.trim()){const d=guess(qf.name.value.trim())[1];qf.expires.value=addDays(pd(qf.bought.value)?qf.bought.value:today(),d)}})}
 $('#qev').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const d=addDays(today(),+f.get('day')||0);const type=f.get('type')||'약속';
   put('events',uid(),{date:d,time:f.get('time')||'',type,title:type,who:f.get('who')||me||'both',note:String(f.get('note')||'').trim(),by:me||''});e.target.note.value='';e.target.time.value='';toast(`${d===today()?'오늘':'내일'} ${type} 일정을 넣었어요`)});
 $('#woForm').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const type=String(f.get('custom')||'').trim()||f.get('type')||'운동';const d=pd(f.get('date'))?f.get('date'):today();
@@ -763,11 +799,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   else if(a==='draft-del'){syncDraft();draft.splice(+b.dataset.i,1);renderDraft()}
   else if(a==='draft-add'){syncDraft();draft.push({name:'',qty:1,unit:'개',location:'냉장',expires:addDays(today(),7),price:null});renderDraft()}
   else if(a==='draft-clear'){draft=[];renderDraft();$('#parseMsg').textContent=''}
-  else if(a==='draft-save'){syncDraft();const t=today();let tot=0,cnt=0;
-    for(const d of draft){const name=String(d.name||'').trim();if(!name)continue;const price=d.price===''||d.price==null?null:+d.price;if(price)tot+=price;cnt++;
-      put('pantry',uid(),{name,qty:d.qty===''?null:+d.qty,unit:String(d.unit||'').trim(),location:d.location||'냉장',expires:pd(d.expires)?d.expires:null,boughtOn:t,price})}
-    const m=month();const g=S.glog.find(x=>x.id===m);put('glog',m,{total:(g?+g.total||0:0)+tot,trips:[...((g&&g.trips)||[]),{date:t,total:tot,count:cnt}].slice(-80)});
-    draft=[];renderDraft();$('#shopTxt').value='';$('#parseMsg').textContent=`${cnt}개를 넣었어요.`}
+  else if(a==='draft-save'){syncDraft();const cnt=savePantry(draft,$('#draftDate')&&$('#draftDate').value);draft=[];renderDraft();$('#shopTxt').value='';$('#parseMsg').textContent=`${cnt}개를 넣었어요.`}
   else if(a==='recipe'&&sample)recommend(b);
   else if(a==='ask-recipe'){const list=sel.size?S.pantry.filter(f=>sel.has(f.id)):S.pantry;copyAsk(`우리 집 재료로 30분 안팎에 만들 수 있는 한국 가정식 3가지를 추천해 줘. 유통기한 임박한 재료를 먼저 쓰고, 기본 양념은 있다고 생각해 줘. 만드는 법은 분량과 불 세기까지 단계별로.\n\n재료:\n${pantryLines(list)||'- (없음)'}`)}
   else if(a==='copy-shop'){const s=(S.plan&&S.plan.shopping||[]).map(x=>`${x.name} ${x.qty}`.trim()).join('\n');try{await navigator.clipboard.writeText(s);b.textContent='복사됨'}catch{b.textContent='복사 안 됨'}setTimeout(()=>b.textContent='복사',1500)}
@@ -795,7 +827,7 @@ route();renderAll();
   try{db=await claude.use('db')}catch{db=null}
   if(!db){note('저장소에 연결되지 않아 이 화면에서만 임시로 동작해요. 로그인 상태를 확인해 주세요.');if(!me)whoForm();return}
   const want=['chores','supplies','pantry','glog','memos','events','laundry','workouts','plan','recipes','people'];const got=new Set();
-  const loaded=k=>{got.add(k);if(want.every(x=>got.has(x))){clearTimeout(tm);note('');if(!allLoaded){allLoaded=true;maybeAutoRecipes()}}};
+  const loaded=k=>{got.add(k);if(want.every(x=>got.has(x))){clearTimeout(tm);note('');if(!allLoaded){allLoaded=true;maybeAutoRecipes();setTimeout(()=>syncGlog([month(),addDays(month()+'-01',-1).slice(0,7)]),1500)}}};
   const tm=setTimeout(()=>note('저장된 기록을 아직 불러오지 못했어요. 보이는 내용이 최신이 아닐 수 있어요.'),10000);
   const fail=k=>()=>{loaded(k);note('저장소 연결이 끊겼어요. 새로고침해 주세요.')};
   for(const k of['chores','supplies','pantry','glog','memos','events','laundry','workouts'])db.collection(k).onSnapshot(s=>{const A=s.docs.map(d=>({...d.data(),id:d.id}));if(k==='pantry'){S.pantry=A.filter(x=>!x.eaten);S.eaten=A.filter(x=>x.eaten)}else S[k]=A;if(!s.metadata.fromCache)loaded(k);renderAll()},fail(k));
